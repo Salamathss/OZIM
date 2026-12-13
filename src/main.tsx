@@ -26,8 +26,9 @@ import {
 import '@fontsource-variable/onest'
 import '@fontsource-variable/source-serif-4'
 import './style.css'
-import { spaces, days, times, rule, conditions, type Space, type Booking } from './model'
+import { spaces, days, times, rule, conditions, findSpaces, type Space, type Booking } from './model'
 import { browserBookings, browserStorage, type BookingOperation } from './browser-bookings'
+import { Catalog } from './catalog'
 
 type Panel = 'search' | 'book' | 'mine' | 'org' | 'city' | 'privacy' | 'pass' | null
 type T = (ru: string, kk: string) => string
@@ -93,9 +94,9 @@ function App() {
   const [pass, setPass] = useState<Booking>()
   const [err, setErr] = useState(0)
   const [busy, setBusy] = useState(false)
-  const [filter, setFilter] = useState('')
   const [quiz, setQuiz] = useState<number[]>([])
   const dialog = useRef<HTMLDialogElement>(null)
+  const bookingOrigin = useRef<'catalog' | 'search'>('search')
   const header = useRef<HTMLElement>(null)
   const startX = useRef(0)
   const ruleId = rule(space, age)
@@ -114,6 +115,11 @@ function App() {
     document.title =
       'OZIM — ' + t('Твои идеи. Возможности твоего города.', 'Сенің идеяң. Қалаңның мүмкіндіктері.')
   }, [lang])
+  useEffect(() => {
+    if (window.location.hash === '#catalog') {
+      document.getElementById('catalog')?.scrollIntoView({ behavior: 'instant' })
+    }
+  }, [])
   useEffect(() => {
     const scroll = () => setSticky(window.scrollY > 70)
     const close = (e: PointerEvent) => {
@@ -179,7 +185,8 @@ function App() {
     setGoal(text)
     open('search')
   }
-  const choose = (s: Space, description = '') => {
+  const choose = (s: Space, description = '', origin: 'catalog' | 'search' = 'search') => {
+    bookingOrigin.current = origin
     setSpace(s)
     setGoal(description.trim() || s.example[lang])
     setTime('')
@@ -189,19 +196,13 @@ function App() {
   }
   const toggle = (name: string) => setMenu(menu === name ? '' : name)
   const move = (n: number) => setSlide((prev) => (prev + n + heroPhotos.length) % heroPhotos.length)
-  const matches = (q: string) =>
-    spaces.filter(
-      (s) =>
-        !q.trim() ||
-        s.keys.test(q) ||
-        [...s.title, ...s.example].some((v) => v.toLowerCase().includes(q.toLowerCase().trim())),
-    )
   const start = t('Найти площадку', 'Алаң табу')
   const how = t('Как это работает', 'Қалай жұмыс істейді')
   const mine = t('Мои заявки', 'Өтінімдерім')
   const org = t('Организациям', 'Ұйымдарға')
   const about = t('О проекте', 'Жоба туралы')
-  const catalog = t('Площадки', 'Алаңдар')
+  const catalog = t('Каталог', 'Каталог')
+  const goalMatches = panel === 'search' ? findSpaces(goal) : []
   const demo = t(
     'Демо · Площадки и расписание приведены для примера.',
     'Демо · Алаңдар мен кесте мысал ретінде берілген.',
@@ -280,25 +281,9 @@ function App() {
         <div className="bar">
           <Logo />
           <nav>
-            <div className="popover">
-              <button onClick={() => toggle('spaces')} aria-expanded={menu === 'spaces'}>
-                {catalog}
-                <ChevronDown size={16} />
-              </button>
-              {menu === 'spaces' && (
-                <div className="drop">
-                  <a href="#catalog" onClick={() => setMenu('')}>
-                    {t('Все площадки', 'Барлық алаңдар')}
-                    <ArrowUpRight size={17} />
-                  </a>
-                  {spaces.map((s) => (
-                    <button key={s.id} onClick={() => choose(s)}>
-                      {s.title[lang]}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <a href="#catalog" onClick={() => setMenu('')}>
+              {catalog}
+            </a>
             {nav}
           </nav>
           <div className="actions">
@@ -373,10 +358,10 @@ function App() {
                   'Жобаңа студия, жабдық немесе орын тап. 15–17 жастағы жасөспірімдерге арналған.',
                 )}
               </p>
-              <button className="btn big" onClick={() => search()}>
+              <a className="btn big" href="#catalog">
                 {start}
                 <ArrowUpRight size={22} />
-              </button>
+              </a>
             </div>
             <div className="slide-control">
               <div className="dots">
@@ -396,11 +381,20 @@ function App() {
                 <ArrowRight />
               </button>
             </div>
-            <a className="down" href="#about" aria-label={about}>
+            <a className="down" href="#catalog" aria-label={t('Перейти к каталогу', 'Каталогқа өту')}>
               <ArrowDown size={22} />
             </a>
           </div>
         </section>
+        <Catalog
+          lang={lang}
+          age={age}
+          onAgeChange={(value) => {
+            setAge(value)
+            setAccepted(false)
+          }}
+          onChoose={(venue) => choose(venue, '', 'catalog')}
+        />
         <section className="wrap intro" id="about">
           <div>
             <h2>
@@ -564,38 +558,6 @@ function App() {
               )
             })}
           </section>
-          <section className="wrap center catalog" id="catalog">
-            <h2>{t('Площадки Темиртау', 'Теміртау алаңдары')}</h2>
-            <p>{demo}</p>
-            <label className="field">
-              <Search />
-              <input
-                type="search"
-                placeholder={t('Что хочешь сделать?', 'Не істегің келеді?')}
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-              />
-            </label>
-            <div className="grid">
-              {matches(filter).map((s) => (
-                <button key={s.id} onClick={() => choose(s, filter)}>
-                  <img loading="lazy" src={photo(s.id)} alt="" />
-                  <span>
-                    {s.title[lang]}
-                    <ArrowUpRight />
-                  </span>
-                </button>
-              ))}
-            </div>
-            {!matches(filter).length && (
-              <>
-                <p>{noResult}</p>
-                <button className="btn" onClick={() => setFilter('')}>
-                  {catalog}
-                </button>
-              </>
-            )}
-          </section>
         </div>
         <section className="wrap projects center">
           <h2>
@@ -694,9 +656,19 @@ function App() {
         <div className="panel">
           <div className="panel-top">
             {panel === 'book' || panel === 'pass' ? (
-              <button onClick={() => (panel === 'book' ? search() : open('mine'))}>
+              <button
+                onClick={() => {
+                  if (panel === 'pass') open('mine')
+                  else if (bookingOrigin.current === 'catalog') open(null)
+                  else search()
+                }}
+              >
                 <ArrowLeft size={18} />
-                {panel === 'book' ? catalog : mine}
+                {panel === 'pass'
+                  ? mine
+                  : bookingOrigin.current === 'catalog'
+                    ? catalog
+                    : t('Поиск площадок', 'Алаңдарды іздеу')}
               </button>
             ) : (
               <strong>ozim</strong>
@@ -720,7 +692,7 @@ function App() {
               </label>
               <small>{demo}</small>
               <div className="results">
-                {matches(goal).map((s) => (
+                {goalMatches.map((s) => (
                   <button key={s.id} onClick={() => choose(s, goal)}>
                     <img src={photo(s.id)} alt="" />
                     <span>
@@ -731,7 +703,7 @@ function App() {
                   </button>
                 ))}
               </div>
-              {!matches(goal).length && (
+              {!goalMatches.length && (
                 <>
                   <p>{noResult}</p>
                   <button className="btn" onClick={() => setGoal('')}>

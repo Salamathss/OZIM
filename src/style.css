@@ -548,7 +548,6 @@ nav > button:hover,
   padding: 135px 0;
 }
 .cards,
-.grid,
 .projects > div {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -751,9 +750,6 @@ nav > button:hover,
 .features article:last-child span {
   background: #ffd954;
 }
-.catalog {
-  padding: 90px 0 110px;
-}
 .field {
   display: flex;
   align-items: center;
@@ -774,35 +770,6 @@ nav > button:hover,
   width: 100%;
   height: 54px;
   outline: none;
-}
-.grid {
-  gap: 20px;
-}
-.grid button {
-  position: relative;
-  border-radius: 24px;
-  overflow: hidden;
-  text-align: left;
-}
-.grid img {
-  aspect-ratio: 1.4;
-  transition: 0.5s;
-}
-.grid button:hover img {
-  transform: scale(1.06);
-}
-.grid span {
-  position: absolute;
-  inset: auto 0 0;
-  color: white;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: clamp(17px, 1.7vw, 25px);
-  letter-spacing: -0.04em;
-  font-weight: 600;
-  padding: 65px 20px 20px;
-  background: linear-gradient(transparent, #000c);
 }
 .projects {
   padding: 110px 0;
@@ -1401,13 +1368,6 @@ form label input:not([type='checkbox']) {
   .features p {
     margin: 14px 0 20px;
   }
-  .catalog {
-    padding: 55px 0 70px;
-  }
-  .grid {
-    grid-template-columns: 1fr 1fr;
-    gap: 13px;
-  }
   .projects {
     padding: 70px 0;
   }
@@ -1544,15 +1504,6 @@ form label input:not([type='checkbox']) {
   }
   .answer {
     font-size: 15px;
-  }
-  .grid {
-    grid-template-columns: 1fr;
-  }
-  .grid img {
-    aspect-ratio: 1.8;
-  }
-  .grid span {
-    font-size: 22px;
   }
   .stats > div {
     flex: 1;
