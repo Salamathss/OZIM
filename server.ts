@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { days, rule, spaces, times } from './src/model.ts'
+import { days, getVenue, rule, times } from './src/model.ts'
 
 mkdirSync('.data', { recursive: true })
 const db = new DatabaseSync('.data/ozim.sqlite')
@@ -41,7 +41,7 @@ export async function api(req: IncomingMessage, res: ServerResponse) {
       }
       const { space, goal, age, day, time, id, status, accepted } = JSON.parse(raw)
       if (req.method === 'POST') {
-        const found = spaces.find((s) => s.id === space)
+        const found = getVenue(space)
         if (
           !found ||
           ![15, 16, 17].includes(age) ||

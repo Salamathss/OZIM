@@ -26,14 +26,28 @@ import {
 import '@fontsource-variable/onest'
 import '@fontsource-variable/source-serif-4'
 import './style.css'
-import { spaces, days, times, rule, conditions, findSpaces, type Space, type Booking } from './model'
+import {
+  spaces,
+  days,
+  times,
+  rule,
+  conditions,
+  findVenues,
+  getVenue,
+  cityCatalog,
+  type Space,
+  type Venue,
+  type Booking,
+} from './model'
 import { browserBookings, browserStorage, type BookingOperation } from './browser-bookings'
 import { Catalog } from './catalog'
+import { CityPicker } from './city-picker'
+import { defaultCityId, getCity } from './cities'
 
 type Panel = 'search' | 'book' | 'mine' | 'org' | 'city' | 'privacy' | 'pass' | null
 type T = (ru: string, kk: string) => string
 const photo = (id: string) => '/photos/' + id + '.webp'
-const getSpace = (id: string) => spaces.find((s) => s.id === id)!
+const getSpace = (id: string) => getVenue(id)!
 const icons = [Mic2, Clapperboard, UsersRound]
 const heroPhotos = ['focus', 'friends', 'band']
 const statusText = {
@@ -79,13 +93,16 @@ function Eyes() {
 }
 function App() {
   const [lang, setLang] = useState(localStorage.getItem('ozim-lang') === 'kk' ? 1 : 0)
+  const [city, setCity] = useState(
+    () => getCity(localStorage.getItem('ozim-city') ?? '') ?? getCity(defaultCityId)!,
+  )
   const t: T = (a, b) => (lang ? b : a)
   const [menu, setMenu] = useState('')
   const [slide, setSlide] = useState(0)
   const [sticky, setSticky] = useState(false)
   const [panel, setPanel] = useState<Panel>(null)
   const [goal, setGoal] = useState('')
-  const [space, setSpace] = useState(spaces[0])
+  const [space, setSpace] = useState(() => cityCatalog(defaultCityId)[0])
   const [age, setAge] = useState(16)
   const [day, setDay] = useState(days()[0])
   const [time, setTime] = useState('')
@@ -185,10 +202,25 @@ function App() {
     setGoal(text)
     open('search')
   }
-  const choose = (s: Space, description = '', origin: 'catalog' | 'search' = 'search') => {
+  const chooseCity = (id: string) => {
+    const selected = getCity(id)
+    if (!selected) return
+    setCity(selected)
+    localStorage.setItem('ozim-city', id)
+    open(null)
+    if (location.hash !== '#catalog') location.hash = 'catalog'
+    requestAnimationFrame(() => document.getElementById('catalog')?.scrollIntoView())
+  }
+  const choose = (s: Space | Venue, description = '', origin: 'catalog' | 'search' = 'search') => {
+    const venue = 'cityId' in s ? s : cityCatalog(city.id).find((item) => item.kind === s.id)
+    if (!venue) {
+      if (cityCatalog(city.id).length) search()
+      else open('city')
+      return
+    }
     bookingOrigin.current = origin
-    setSpace(s)
-    setGoal(description.trim() || s.example[lang])
+    setSpace(venue)
+    setGoal(description.trim() || venue.example[lang])
     setTime('')
     setAccepted(false)
     setDay(days()[0])
@@ -202,10 +234,10 @@ function App() {
   const org = t('Организациям', 'Ұйымдарға')
   const about = t('О проекте', 'Жоба туралы')
   const catalog = t('Каталог', 'Каталог')
-  const goalMatches = panel === 'search' ? findSpaces(goal) : []
+  const goalMatches = panel === 'search' ? findVenues(city.id, goal) : []
   const demo = t(
-    'Демо · Площадки и расписание приведены для примера.',
-    'Демо · Алаңдар мен кесте мысал ретінде берілген.',
+    'Демо · Площадки, адреса и расписание приведены для примера.',
+    'Демо · Алаңдар, мекенжайлар мен кесте мысал ретінде берілген.',
   )
   const noResult = t(
     'Пока нет подходящей площадки. Попробуй другие слова или посмотри весь каталог.',
@@ -342,7 +374,7 @@ function App() {
             <div className="hero-copy">
               <button className="location" onClick={() => open('city')}>
                 <MapPin size={20} fill="currentColor" />
-                Темиртау
+                {city.name[lang]}
                 <ChevronDown size={16} />
               </button>
               <h1>
@@ -387,8 +419,11 @@ function App() {
           </div>
         </section>
         <Catalog
+          key={city.id}
           lang={lang}
           age={age}
+          city={city}
+          onCityChange={() => open('city')}
           onAgeChange={(value) => {
             setAge(value)
             setAccepted(false)
@@ -406,8 +441,8 @@ function App() {
             </h2>
             <p>
               {t(
-                'Здесь можно подобрать площадку в Темиртау, узнать условия доступа и выбрать время. Начни со своей идеи.',
-                'Мұнда Теміртаудан алаң тауып, кіру шарттарын біліп, уақыт таңдай аласың. Өз идеяңнан баста.',
+                'Выбери город в Казахстане, найди площадку для своей идеи и посмотри условия доступа.',
+                'Қазақстаннан қала таңда, идеяңа сай алаң тауып, кіру шарттарын қара.',
               )}
             </p>
             <button className="btn" onClick={() => search()}>
@@ -422,7 +457,9 @@ function App() {
                 <b>ozim</b>
                 <img loading="lazy" src={photo(i ? 'crew' : 'music')} alt="" />
                 <h3>{spaces[i].title[lang]}</h3>
-                <small>Темиртау · 60 {t('мин', 'мин')}</small>
+                <small>
+                  {t('Пример площадки', 'Алаң мысалы')} · 60 {t('мин', 'мин')}
+                </small>
                 <div className="mock">
                   <CalendarDays />
                   {date(days()[i])}
@@ -680,6 +717,10 @@ function App() {
           {panel === 'search' && (
             <>
               <h2 id="panelTitle">{t('Что хочешь сделать?', 'Не істегің келеді?')}</h2>
+              <button className="catalog-location" onClick={() => open('city')}>
+                <MapPin size={17} aria-hidden="true" /> {city.name[lang]}{' '}
+                <ChevronDown size={15} aria-hidden="true" />
+              </button>
               <label className="field">
                 <Search />
                 <input
@@ -694,10 +735,12 @@ function App() {
               <div className="results">
                 {goalMatches.map((s) => (
                   <button key={s.id} onClick={() => choose(s, goal)}>
-                    <img src={photo(s.id)} alt="" />
+                    <img src={photo(s.photo)} alt="" />
                     <span>
                       {s.title[lang]}
-                      <small>{s.example[lang]}</small>
+                      <small>
+                        {s.name} · {s.address[lang]}
+                      </small>
                     </span>
                     <ArrowUpRight />
                   </button>
@@ -706,8 +749,13 @@ function App() {
               {!goalMatches.length && (
                 <>
                   <p>{noResult}</p>
-                  <button className="btn" onClick={() => setGoal('')}>
-                    {t('Все площадки', 'Барлық алаңдар')}
+                  <button
+                    className="btn"
+                    onClick={() => (cityCatalog(city.id).length ? setGoal('') : open('city'))}
+                  >
+                    {cityCatalog(city.id).length
+                      ? t('Все площадки', 'Барлық алаңдар')
+                      : t('Сменить город', 'Қаланы ауыстыру')}
                   </button>
                 </>
               )}
@@ -715,19 +763,14 @@ function App() {
           )}
           {panel === 'book' && (
             <>
-              <img
-                src={photo(
-                  (
-                    { art: 'gallery', team: 'city', music: 'sound', camera: 'lens' } as Record<
-                      string,
-                      string
-                    >
-                  )[space.id] || space.id,
-                )}
-                alt=""
-                className="venue"
-              />
+              <img src={photo(space.photo)} alt="" className="venue" />
               <h2 id="panelTitle">{space.title[lang]}</h2>
+              <small>
+                <b>{space.name}</b> · {getCity(space.cityId)?.name[lang]}
+              </small>
+              <small>
+                {t('Демо-адрес', 'Демо мекенжай')} · {space.address[lang]}
+              </small>
               <p>{space.desc[lang]}</p>
               <small>{demo}</small>
               <form
@@ -858,6 +901,9 @@ function App() {
                 <article key={r.id} className="request">
                   <small className={r.status}>{statusText[r.status][lang]}</small>
                   <h3>{getSpace(r.space).title[lang]}</h3>
+                  <small>
+                    {getSpace(r.space).name} · {getCity(getSpace(r.space).cityId)?.name[lang]}
+                  </small>
                   <p>{r.goal}</p>
                   <b>
                     {date(r.day)} · {r.time} · {r.age} {t('лет', 'жас')}
@@ -908,6 +954,9 @@ function App() {
               <Ticket size={42} />
               <h2 id="panelTitle">OZIM Pass</h2>
               <h3>{getSpace(pass.space).title[lang]}</h3>
+              <small>
+                {getSpace(pass.space).name} · {getCity(getSpace(pass.space).cityId)?.name[lang]}
+              </small>
               <p>
                 {date(pass.day)} · {pass.time} · 60 мин
               </p>
@@ -916,23 +965,7 @@ function App() {
               <small>{t('Демо · Недействителен для входа', 'Демо · Кіруге жарамсыз')}</small>
             </article>
           )}
-          {panel === 'city' && (
-            <>
-              <h2 id="panelTitle">{t('Твой город', 'Қалаң')}</h2>
-              <p>{t('Сейчас в демо OZIM один город.', 'Қазір OZIM демосында бір қала бар.')}</p>
-              <button
-                className="answer"
-                onClick={() => {
-                  open(null)
-                  location.hash = 'catalog'
-                }}
-              >
-                <MapPin />
-                Темиртау
-                <ArrowRight />
-              </button>
-            </>
-          )}
+          {panel === 'city' && <CityPicker lang={lang} cityId={city.id} onSelect={chooseCity} />}
           {panel === 'privacy' && (
             <>
               <h2 id="panelTitle">{t('Конфиденциальность', 'Құпиялылық')}</h2>
@@ -987,8 +1020,8 @@ function Faq({ t }: { t: T }) {
     [
       t('Кому подходит OZIM?', 'OZIM кімге арналған?'),
       t(
-        'Подросткам 15–17 лет из Темиртау, которые хотят начать свой проект самостоятельно или вместе с друзьями.',
-        'Теміртауда өз жобасын жалғыз немесе достарымен бірге бастағысы келетін 15–17 жастағы жасөспірімдерге.',
+        'Подросткам 15–17 лет в Казахстане, которые хотят начать свой проект самостоятельно или вместе с друзьями.',
+        'Қазақстанда өз жобасын жалғыз немесе достарымен бірге бастағысы келетін 15–17 жастағы жасөспірімдерге.',
       ),
     ],
     [

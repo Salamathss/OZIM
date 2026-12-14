@@ -1,4 +1,4 @@
-import { days, rule, spaces, times, type Booking } from './model'
+import { days, getVenue, rule, times, type Booking } from './model'
 
 type NewBooking = Pick<Booking, 'space' | 'age' | 'goal' | 'day' | 'time'> & { accepted: boolean }
 type UpdateBooking = Pick<Booking, 'id'> & { status: Exclude<Booking['status'], 'pending'> }
@@ -16,7 +16,7 @@ export async function browserBookings(...operation: BookingOperation) {
     const bookings = read()
     if (operation[0] === 'POST') {
       const { space, age, goal, day, time, accepted } = operation[1]
-      const venue = spaces.find((item) => item.id === space)
+      const venue = getVenue(space)
       if (
         !venue ||
         ![15, 16, 17].includes(age) ||

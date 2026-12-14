@@ -1,3 +1,6 @@
+import { defaultCityId } from './cities.ts'
+import { cityVenues } from './venue-data.ts'
+
 export const spaces = [
   {
     id: 'music',
@@ -77,20 +80,79 @@ export const spaces = [
     ],
     keys: /выстав|мероприят|галере|рисун|картин|творчеств|арт |көрме|сурет|іс-шара|exhibition/i,
   },
+  {
+    id: 'podcast',
+    age: 16,
+    title: ['Подкаст-студия', 'Подкаст студиясы'],
+    category: ['Подкасты', 'Подкасттар'],
+    equipment: ['Два микрофона, микшер, наушники', 'Екі микрофон, микшер, құлаққап'],
+    example: ['Записать подкаст', 'Подкаст жазу'],
+    desc: [
+      'Запиши интервью или разговор с друзьями. Здесь есть два микрофона и микшер, чтобы записать голоса на отдельных дорожках.',
+      'Сұхбат немесе достарыңмен әңгіме жаз. Екі микрофон мен микшер дауыстарды бөлек жолдарға жазуға мүмкіндік береді.',
+    ],
+    keys: /подкаст|интервью|микшер|сұхбат|podcast/i,
+  },
+  {
+    id: 'events',
+    age: 15,
+    title: ['Зал для мероприятий', 'Іс-шаралар залы'],
+    category: ['Мероприятия', 'Іс-шаралар'],
+    equipment: ['Проектор, колонки, стулья', 'Проектор, динамиктер, орындықтар'],
+    example: ['Организовать встречу', 'Кездесу ұйымдастыру'],
+    desc: [
+      'Устрой встречу клуба, показ короткометражек или открытый микрофон. В зале можно расставить стулья по кругу или рядами.',
+      'Клуб кездесуін, қысқаметражды фильм көрсетілімін немесе ашық микрофон өткіз. Орындықтарды шеңберге не қатарға қоюға болады.',
+    ],
+    keys: /мероприят|событи|лекци|открытый микрофон|показ|іс-шара|көрсетілім|event/i,
+  },
 ]
 export type Space = (typeof spaces)[number]
+export type Venue = Space & {
+  kind: string
+  cityId: string
+  name: string
+  address: string[]
+  photo: string
+}
+
+const defaultPhotos: Record<string, string> = { podcast: 'sound', events: 'gallery' }
+const legacyIds = ['music', 'camera', 'team', 'lab', 'sport', 'art']
+
+const venues = Object.entries(cityVenues).flatMap(([cityId, group]) =>
+  group.venues.map(([kind, name, street = 0, photo], index): Venue => {
+    const template = spaces.find((space) => space.id === kind)
+    if (!template) throw new Error('Unknown venue category: ' + kind)
+    const [ru, kk] = group.streets[street]
+    const unit = index + 1
+    return {
+      ...template,
+      kind,
+      cityId,
+      id: cityId === defaultCityId && legacyIds.includes(kind) ? kind : cityId + '-' + (index + 1),
+      name,
+      address: [ru + ', павильон ' + unit, kk + ', ' + unit + '-павильон'],
+      photo: photo ?? defaultPhotos[kind] ?? kind,
+    }
+  }),
+)
+
+const venuesById = new Map(venues.map((venue) => [venue.id, venue]))
+export const getVenue = (id: string) => venuesById.get(id)
+export const cityCatalog = (cityId: string) => venues.filter((venue) => venue.cityId === cityId)
 
 const normalizeSearch = (text: string) => text.toLowerCase().replaceAll('ё', 'е').trim()
 
-export function findSpaces(query: string) {
+export function findVenues(cityId: string, query: string) {
+  const options = cityCatalog(cityId)
   const normalized = normalizeSearch(query)
-  if (!normalized) return spaces
+  if (!normalized) return options
 
-  return spaces.filter(
+  return options.filter(
     (space) =>
       space.keys.test(normalized) ||
-      [space.title, space.category, space.example, space.equipment].some((labels) =>
-        labels.some((label) => normalizeSearch(label).includes(normalized)),
+      [space.title, space.category, space.example, space.equipment, space.address, [space.name]].some(
+        (labels) => labels.some((label) => normalizeSearch(label).includes(normalized)),
       ),
   )
 }
@@ -112,7 +174,7 @@ export function days() {
   )
 }
 export function rule(space: Space, age: number) {
-  if (space.id === 'lab') return 2
+  if (('kind' in space ? space.kind : space.id) === 'lab') return 2
   return age < space.age ? 1 : 0
 }
 export const conditions = [
